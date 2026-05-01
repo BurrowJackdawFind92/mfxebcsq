@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install lightweight deps for import smoke test
+        run: |
+          python -m pip install --upgrade pip
+          # Install only deps needed to import the package, not the heavy ML
+          # stack (torch + transformers + opencv would blow up CI runtime).
+          pip install playwright requests pillow numpy
+
+      - name: Compile-check all sources
+        run: python -m compileall -q hcaptcha_solver
+
+      - name: Verify CLI metadata is registered
+        run: |
+          pip install -e . --no-deps
+          # The CLI imports torch/transformers eagerly at module load, so we
+          # only assert that the entry points are wired up and importable
+          # lazily via importlib.metadata.
+          python - <<'PY'
+          import importlib.metadata as md
+          eps = {ep.name for ep in md.entry_points(group="console_scripts")}
+          assert "hcaptcha-solver" in eps, eps
+          assert "hcaptcha-bridge-helper" in eps, eps
+          print("entry points OK:", sorted(eps))
+          PY
