@@ -1,0 +1,18 @@
+You are solving an hCaptcha challenge. The image shows the captcha challenge window.
+
+TASK: "[TASK TEXT]"
+
+Analyze the image and identify the correct items to click based on the task.
+
+Return ONLY valid JSON (no markdown, no explanation):
+
+{
+  "action": "click",
+  "points": [[x1, y1], [x2, y2]],
+  "reasoning": "brief explanation"
+}
+
+Rules:
+- Coordinates are fractions 0.0-1.0 of the IMAGE SIZE. (0,0)=top-left, (1,1)=bottom-right
+- Click the CENTER of each matching item
+- If nothing matches, return {"action": "skip", "reasoning": "..."}

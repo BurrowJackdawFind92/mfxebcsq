@@ -1,0 +1,42 @@
+name: extension
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "extension/**"
+      - ".github/workflows/extension.yml"
+  pull_request:
+    paths:
+      - "extension/**"
+      - ".github/workflows/extension.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Validate manifest.json is valid JSON
+        run: node -e "JSON.parse(require('fs').readFileSync('extension/manifest.json'))"
+
+      - name: Syntax-check all JS files
+        run: |
+          set -euo pipefail
+          for f in extension/*.js; do
+            echo "node -c $f"
+            node -c "$f"
+          done
+
+      - name: Verify required files are present
+        run: |
+          set -euo pipefail
+          required="manifest.json background.js content.js popup.html popup.js vlm_protocol.js ui.css prompts/click.txt prompts/dragndrop.txt"
+          for f in $required; do
+            test -f "extension/$f" || { echo "Missing extension/$f"; exit 1; }
+          done
+          echo "All required files present"
