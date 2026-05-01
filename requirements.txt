@@ -1,0 +1,15 @@
+# Runtime dependencies for the hCaptcha auto-solver.
+#
+# Heavy ML deps (torch, transformers) are required by the CLIP fallback layer.
+# If you only want the VLM-based solver and run on CPU, you can install the
+# CPU-only torch wheels first:
+#     pip install torch --index-url https://download.pytorch.org/whl/cpu
+# and then `pip install -r requirements.txt`.
+
+numpy>=1.24
+opencv-python>=4.8
+pillow>=10.0
+playwright>=1.40
+requests>=2.31
+torch>=2.1
+transformers>=4.36

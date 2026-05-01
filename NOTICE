@@ -1,0 +1,26 @@
+hcaptcha-solver
+===============
+
+This project is a standalone extraction of the hCaptcha auto-solver
+component from the Gpt-Agreement-Payment project:
+
+    https://github.com/DanOps-1/Gpt-Agreement-Payment
+
+Files derived from that project:
+
+    hcaptcha_solver/auto_solver.py     <- CTF-pay/hcaptcha_auto_solver.py
+    hcaptcha_solver/bridge_helper.py   <- CTF-pay/hcaptcha_bridge_helper.py
+    docs/hcaptcha-solver.md            <- docs/hcaptcha-solver.md
+    LICENSE                            <- LICENSE (MIT)
+
+The original project is licensed under the MIT License (see LICENSE).
+
+Modifications in this repository:
+
+* Restructured into an installable Python package (`hcaptcha_solver`).
+* `bridge_helper.py` was refactored: module-level argv parsing was moved
+  into a `main(argv)` function so the module can be imported as a library.
+* Added `pyproject.toml`, `requirements.txt`, `.env.example`, `README.md`,
+  GitHub Actions workflow.
+
+No vendored third-party code beyond what was already present upstream.
