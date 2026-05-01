@@ -470,18 +470,54 @@
     );
   }
 
+  /* Returns parsed JSON. Tolerates:
+     - {...}                                -> as-is
+     - ```json {...} ```                    -> stripped
+     - Bare array of strings ["G1","G3"]    -> {selected_ids: [...]}
+     - Bare array of objects [{id:"G1"}, ..]-> {selected_ids: [ids extracted]}
+     - Bare empty array []                  -> {selected_ids: []}
+     - {selected_ids: [...]}                -> as-is */
   function extractJsonObject(text) {
     const raw = String(text || "").trim();
     if (!raw) throw new Error("Empty VLM response");
-    const fence = /```(?:json)?\s*({[\s\S]*?})\s*```/i.exec(raw);
+    const fence = /```(?:json)?\s*([\s\S]*?)\s*```/i.exec(raw);
     const candidate = fence ? fence[1].trim() : raw;
-    if (candidate.startsWith("{") && candidate.endsWith("}")) {
-      return JSON.parse(candidate);
+
+    function parseAny(s) {
+      if (s.startsWith("{") && s.endsWith("}")) return JSON.parse(s);
+      if (s.startsWith("[") && s.endsWith("]")) {
+        const arr = JSON.parse(s);
+        return arrayToDecision(arr);
+      }
+      throw new Error(`VLM response is not JSON: ${s.slice(0, 300)}`);
     }
-    const start = raw.indexOf("{");
-    const end = raw.lastIndexOf("}");
-    if (start >= 0 && end > start) return JSON.parse(raw.slice(start, end + 1));
-    throw new Error(`VLM response is not JSON: ${raw.slice(0, 300)}`);
+    function arrayToDecision(arr) {
+      const ids = [];
+      for (const item of arr) {
+        if (typeof item === "string") ids.push(item);
+        else if (item && typeof item === "object") {
+          if (typeof item.id === "string") ids.push(item.id);
+          else if (typeof item.selected_id === "string") ids.push(item.selected_id);
+        }
+      }
+      return { action: "click", selected_ids: ids, _bare_array_input: arr };
+    }
+    try {
+      return parseAny(candidate);
+    } catch {
+      // Fallback: scan for innermost {...} or [...]
+      const objStart = raw.indexOf("{");
+      const objEnd = raw.lastIndexOf("}");
+      if (objStart >= 0 && objEnd > objStart) {
+        try { return JSON.parse(raw.slice(objStart, objEnd + 1)); } catch { /* fallthrough */ }
+      }
+      const arrStart = raw.indexOf("[");
+      const arrEnd = raw.lastIndexOf("]");
+      if (arrStart >= 0 && arrEnd > arrStart) {
+        try { return arrayToDecision(JSON.parse(raw.slice(arrStart, arrEnd + 1))); } catch { /* fallthrough */ }
+      }
+      throw new Error(`VLM response is not JSON: ${raw.slice(0, 300)}`);
+    }
   }
 
   function buildEndpoint(baseUrl) {
@@ -558,6 +594,9 @@
     } else {
       text = String(rawContent || "");
     }
+    try {
+      console.info("[hcaptcha-bridge] vlm raw response:", text.slice(0, 500));
+    } catch { /* console missing in some envs */ }
     const decision = extractJsonObject(text);
     decision._raw_text = text;
     return decision;
@@ -567,9 +606,19 @@
 
   function buildClickActionFromDecision(decision, candidates, fullWidth, fullHeight) {
     let raw = decision.selected_ids;
+    if (raw == null && Array.isArray(decision.points)) {
+      // Some models echo the candidates as bare points; let direct-coords pass through.
+      return {
+        action: "click",
+        points: decision.points,
+        _decision: decision,
+        _mode: "vlm_click_direct"
+      };
+    }
+    if (raw == null) raw = [];
     if (typeof raw === "string") raw = [raw];
     if (!Array.isArray(raw)) {
-      throw new Error(`selected_ids has invalid type: ${typeof raw}`);
+      throw new Error(`selected_ids has invalid type: ${typeof raw}; raw=${JSON.stringify(decision).slice(0, 200)}`);
     }
     const candMap = new Map(candidates.map((c) => [String(c.id).trim().toUpperCase(), c]));
     const selected = [];
@@ -578,7 +627,15 @@
       if (cid && candMap.has(cid) && !selected.includes(cid)) selected.push(cid);
     }
     if (!selected.length) {
-      throw new Error(`No valid selected_ids from VLM: ${JSON.stringify(raw)}`);
+      // Empty selected_ids: model says nothing matches. Return skip so
+      // bgSolveOnce can press "Skip Challenge" instead of submitting wrong
+      // answers. Keep diagnostic info in the action object.
+      return {
+        action: "skip",
+        _decision: decision,
+        _mode: "vlm_click_empty",
+        _empty_selected_ids: true
+      };
     }
     const points = selected.map((cid) => {
       const [cx, cy] = candMap.get(cid).center;
@@ -642,6 +699,15 @@
 
     const { imageData, width, height } = await dataUrlToImageData(screenshotDataUrl);
     const detection = detectCandidates(imageData, taskText);
+    try {
+      console.info("[hcaptcha-bridge] askVLM", {
+        endpoint,
+        model,
+        taskText: String(taskText || "").slice(0, 200),
+        imageSize: { width, height },
+        detection: { kind: detection.kind, count: detection.candidates.length }
+      });
+    } catch { /* console missing */ }
 
     if (detection.kind === "grid" || detection.kind === "object") {
       const overlay = await drawOverlay(screenshotDataUrl, detection.candidates, "Click candidates");
