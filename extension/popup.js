@@ -195,10 +195,10 @@ function extractJsonBlock(text) {
   throw new Error("Model response does not contain JSON");
 }
 
-function resolveEndpoint(provider, baseUrl) {
+function resolveBaseUrl(provider, baseUrl) {
   const trimmed = (baseUrl || "").trim() || providerDefaults(provider).baseUrl;
   if (!trimmed) throw new Error("Base URL is empty (set provider or fill it manually)");
-  return trimmed.replace(/\/+$/, "") + "/chat/completions";
+  return trimmed.replace(/\/+$/, "");
 }
 
 async function askModel({ taskText, screenshotBase64 }) {
@@ -207,49 +207,28 @@ async function askModel({ taskText, screenshotBase64 }) {
   const defaults = providerDefaults(provider);
   const model = modelInput.value.trim() || defaults.model;
   if (!apiKey) throw new Error("API key is empty");
+  if (!window.VLMProtocol) throw new Error("vlm_protocol.js not loaded");
 
-  const endpoint = resolveEndpoint(provider, baseUrlInput.value);
-  const challengeType = detectChallengeType(taskText);
-  const prompt = await loadPrompt(challengeType, taskText);
-
-  const headers = {
-    "Authorization": `Bearer ${apiKey}`,
-    "Content-Type": "application/json"
-  };
-  if (provider === "openrouter") {
-    headers["HTTP-Referer"] = "https://github.com/BurrowJackdawFind92/mfxebcsq";
-    headers["X-Title"] = "hCaptcha Human Loop Bridge";
-  }
-
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "image_url", image_url: { url: screenshotBase64 } }
-          ]
+  const baseUrl = resolveBaseUrl(provider, baseUrlInput.value);
+  const providerHeaders =
+    provider === "openrouter"
+      ? {
+          "HTTP-Referer": "https://github.com/BurrowJackdawFind92/mfxebcsq",
+          "X-Title": "hCaptcha Human Loop Bridge"
         }
-      ]
-    })
+      : undefined;
+
+  const action = await window.VLMProtocol.askVLM({
+    settings: { apiKey, baseUrl, model },
+    taskText,
+    screenshotDataUrl: screenshotBase64,
+    submitText: "",
+    providerHeaders
   });
 
-  const data = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(data?.error?.message || `${provider} failed: ${response.status}`);
-  }
-
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Empty model response");
-
   return {
-    challengeType,
-    action: JSON.parse(extractJsonBlock(content))
+    challengeType: window.VLMProtocol.detectChallengeMode(taskText),
+    action
   };
 }
 

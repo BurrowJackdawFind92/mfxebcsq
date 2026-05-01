@@ -35,7 +35,7 @@ jobs:
       - name: Verify required files are present
         run: |
           set -euo pipefail
-          required="manifest.json background.js content.js popup.html popup.js ui.css prompts/click.txt prompts/dragndrop.txt"
+          required="manifest.json background.js content.js popup.html popup.js vlm_protocol.js ui.css prompts/click.txt prompts/dragndrop.txt"
           for f in $required; do
             test -f "extension/$f" || { echo "Missing extension/$f"; exit 1; }
           done

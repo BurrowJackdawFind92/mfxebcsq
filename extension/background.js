@@ -1,3 +1,5 @@
+try { importScripts("vlm_protocol.js"); } catch (e) { console.error("vlm_protocol.js import failed", e); }
+
 let latestCapture = null;
 
 const BG_AUTO_CLICK_KEY = "bridge_autoclick_enabled";
@@ -271,35 +273,29 @@ async function bgLoadPrompt(challengeType, taskText) {
   return (await response.text()).replaceAll("[TASK TEXT]", taskText || "");
 }
 
-async function bgAskModel(settings, taskText, screenshotBase64) {
+async function bgAskModel(settings, taskText, screenshotBase64, submitText) {
   const apiKey = settings[BG_API_KEY] || "";
   if (!apiKey) throw new Error("API key is empty");
   const { provider, endpoint } = bgResolveEndpoint(settings);
+  const baseUrl = endpoint.replace(/\/chat\/completions$/, "");
   const model = settings[BG_MODEL_KEY] || bgProviderDefaults(provider).model;
-  const challengeType = bgDetectChallengeType(taskText);
-  const prompt = await bgLoadPrompt(challengeType, taskText);
-  const headers = {
-    "Authorization": `Bearer ${apiKey}`,
-    "Content-Type": "application/json"
-  };
-  if (provider === "openrouter") {
-    headers["HTTP-Referer"] = "https://github.com/BurrowJackdawFind92/mfxebcsq";
-    headers["X-Title"] = "hCaptcha Human Loop Bridge";
+  const providerHeaders =
+    provider === "openrouter"
+      ? {
+          "HTTP-Referer": "https://github.com/BurrowJackdawFind92/mfxebcsq",
+          "X-Title": "hCaptcha Human Loop Bridge"
+        }
+      : undefined;
+  if (!self.VLMProtocol) {
+    throw new Error("vlm_protocol.js not loaded in service worker");
   }
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      model,
-      temperature: 0,
-      messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "image_url", image_url: { url: screenshotBase64 } }] }]
-    })
+  return await self.VLMProtocol.askVLM({
+    settings: { apiKey, baseUrl, model },
+    taskText,
+    screenshotDataUrl: screenshotBase64,
+    submitText: submitText || "",
+    providerHeaders
   });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error?.message || `${provider} failed: ${response.status}`);
-  const content = data?.choices?.[0]?.message?.content;
-  if (!content) throw new Error("Empty model response");
-  return JSON.parse(bgExtractJsonBlock(content));
 }
 
 async function bgCaptureChallenge(tabId, settings) {

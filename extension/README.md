@@ -5,8 +5,15 @@ MV3-расширение Chromium, которое автоматически р�
 
 - **content-script** — следит за страницей, кликает чекбокс hCaptcha;
 - **background service worker** — получает событие об удачном клике,
-  снимает challenge, отправляет в выбранный VLM, применяет ответ
-  (клик / drag-and-drop), жмёт «Verify» и крутится дальше до результата.
+  снимает challenge, прогоняет через VLM-протокол и применяет ответ.
+- **VLM-протокол (`vlm_protocol.js`)** — JS-порт логики из python-солвера
+  [`hcaptcha_auto_solver.py`](https://github.com/DanOps-1/Gpt-Agreement-Payment/blob/main/CTF-pay/hcaptcha_auto_solver.py):
+  на канвасе детектятся кандидаты (3×3 сетка `G1..G9` для click-задач или
+  source/target-объекты `S1..` / `T1..` для drag-задач), рисуется overlay
+  с подписями, в модель уходит system-prompt + оригинал + overlay +
+  candidate JSON, в ответ модель присылает `{"action":"click","selected_ids":[...]}`
+  или `{"action":"drag","source_id":"S1","target_id":"T2"}`. Расширение
+  маппит ID → координаты и кликает/перетаскивает.
 
 Логика автопилота уже работает с закрытым попапом — попап нужен только
 чтобы один раз ввести API-key и включить тогл.
@@ -94,20 +101,29 @@ extension/
 ├── manifest.json          # MV3 manifest, host_permissions: <all_urls>
 ├── background.js          # service worker: bgSolveOnce — оркестрация автопилота
 ├── content.js             # in-page: auto-click checkbox, выполнение action на canvas
+├── vlm_protocol.js        # candidate detection + overlay + VLM call
+│                          # (port of hcaptcha_auto_solver.py логики)
 ├── html2canvas.min.js     # для снятия скриншота canvas из DOM
 ├── popup.html / popup.js  # UI настроек + ручной режим
 ├── review.html / review.js # окно ревью (открывается через background)
 ├── ui.css
 └── prompts/
-    ├── click.txt          # промпт для click-задач
-    └── dragndrop.txt      # промпт для jigsaw drag-задач
+    ├── click.txt          # legacy промпт (теперь не используется,
+    └── dragndrop.txt      # промпт встроен в vlm_protocol.js)
 ```
 
 Ключевые места:
 
-- Авто-кликер чекбокса в content-script: <code>content.js → startStoredAutoClick()</code>.
-- Полный автопилот в background: <code>background.js → bgSolveOnce(tabId)</code> (запускается из onMessage `bridge-autoclick-checkbox-clicked`).
-- Endpoint резолвится через <code>bgResolveEndpoint(settings)</code> с учётом выбранного provider.
+- Авто-кликер чекбокса в content-script: `content.js → startStoredAutoClick()`.
+- Полный автопилот в background: `background.js → bgSolveOnce(tabId)`
+  (запускается из onMessage `bridge-autoclick-checkbox-clicked`).
+- VLM-протокол: `vlm_protocol.js → VLMProtocol.askVLM(...)`. Импортируется
+  в SW через `importScripts("vlm_protocol.js")`, в попап — `<script src="vlm_protocol.js">`.
+  Возвращает action-объект (`{action:"click", points:[...]}` /
+  `{action:"drag", from:[], to:[]}`) с координатами 0..1, который
+  напрямую передаётся в `executeCaptchaAction` в content.js.
+- Endpoint резолвится через `bgResolveEndpoint(settings)` с учётом
+  выбранного provider; всегда вызывается `${baseUrl}/chat/completions`.
 
 ---
 
