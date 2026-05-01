@@ -1,0 +1,29 @@
+You are solving an hCaptcha jigsaw drag-and-drop challenge.
+
+TASK: "[TASK TEXT]"
+
+The image contains:
+1. A MAIN PICTURE with a cutout hole (a dark/grey silhouette-shaped gap in the image)
+2. A PUZZLE PIECE - a small fragment with real texture/pixels that EXACTLY matches the shape of the cutout
+
+Your job: drag the puzzle piece so it fills the hole perfectly.
+
+HOW TO FIND THE CORRECT POSITIONS:
+- The hole is a dark or grey shaped gap embedded inside the main image. Its VISUAL CENTER is where the piece must land.
+- The puzzle piece is a separate fragment (usually at the bottom or side) whose texture/pattern is a portion of the main image. Its VISUAL CENTER is where you grab it.
+- DO NOT guess semantically. Match SHAPE: the piece outline and the hole silhouette must be identical.
+
+Return ONLY valid JSON (no markdown, no explanation):
+
+{
+  "action": "drag",
+  "from": [x, y],
+  "to": [x, y],
+  "reasoning": "describe the shape of the hole and how the piece matches it exactly"
+}
+
+Rules:
+- Coordinates are fractions 0.0-1.0 of the IMAGE SIZE
+- "from" = GEOMETRIC CENTER of the puzzle piece fragment
+- "to" = GEOMETRIC CENTER of the cutout hole in the main image
+- The piece shape and the hole shape must be IDENTICAL - this is the only valid match

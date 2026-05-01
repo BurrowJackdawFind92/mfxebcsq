@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capture Review</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <main class="review">
+      <h1>Challenge Review</h1>
+      <p>Click on the screenshot to record normalized coordinates (0..1).</p>
+
+      <div class="toolbar">
+        <button id="modeClick" class="btn tiny active">Click Mode</button>
+        <button id="modeDrag" class="btn tiny">Drag Mode</button>
+        <button id="clearBtn" class="btn tiny">Clear</button>
+        <button id="undoBtn" class="btn tiny">Undo</button>
+        <button id="copyBtn" class="btn tiny">Copy JSON</button>
+      </div>
+
+      <div id="canvasWrap" class="canvas-wrap">
+        <img id="shot" alt="Challenge screenshot" />
+      </div>
+
+      <pre id="out" class="out"></pre>
+    </main>
+    <script src="review.js" type="module"></script>
+  </body>
+</html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>hCaptcha Human Loop</title>
+    <link rel="stylesheet" href="ui.css" />
+  </head>
+  <body>
+    <main class="panel">
+      <h1>hCaptcha Human Loop</h1>
+      <p>Detect captcha on active tab, wait for your checkbox click, then capture challenge.</p>
+      <label for="checkboxLocator">Checkbox selector</label>
+      <input id="checkboxLocator" class="text-input" value="#checkbox" />
+      <label class="toggle">
+        <input id="autoClickToggle" type="checkbox" />
+        <span>Авто-решение (попап можно закрыть)</span>
+      </label>
+      <p class="hint">Когда включено: контент-скрипт сам кликает чекбокс на любой странице с hCaptcha, после чего background-сервис снимает challenge, отправляет в OpenRouter и применяет ответ. Работает без открытого попапа.</p>
+      <label class="toggle">
+        <input id="refreshCompletionToggle" type="checkbox" />
+        <span>Проверять выполнение через refresh</span>
+      </label>
+      <label for="taskLocator">Task selector</label>
+      <input id="taskLocator" class="text-input" value="#prompt-question > span" />
+      <label for="imageLocator">Image selector</label>
+      <input id="imageLocator" class="text-input" value="body > div > div.challenge-container > div > div > canvas" />
+      <label for="saveFolder">Save folder</label>
+      <input id="saveFolder" class="text-input" placeholder="No folder selected" readonly />
+      <button id="chooseFolderBtn" class="btn" type="button">Choose folder</button>
+      <button id="runOnceBtn" class="btn">Run once on this page</button>
+      <label for="providerSelect">Provider</label>
+      <select id="providerSelect" class="text-input">
+        <option value="openai">OpenAI (по умолчанию, как в python-солвере)</option>
+        <option value="openrouter">OpenRouter (запасной)</option>
+        <option value="custom">Custom (любой OpenAI-совместимый)</option>
+      </select>
+      <label for="baseUrlInput">Base URL</label>
+      <input id="baseUrlInput" class="text-input" placeholder="https://api.openai.com/v1" />
+      <label for="apiKeyInput">API key</label>
+      <input id="apiKeyInput" class="text-input" type="password" placeholder="sk-..." />
+      <label for="modelInput">Model</label>
+      <input id="modelInput" class="text-input" value="gpt-4o" />
+      <p class="hint">OpenAI: <code>gpt-4o</code>, <code>gpt-4o-mini</code>. OpenRouter: <code>google/gemini-2.5-flash</code>, <code>anthropic/claude-3.5-sonnet</code>, <code>qwen/qwen-2-vl-72b-instruct</code>.</p>
+      <div id="status" class="status">Idle</div>
+    </main>
+    <script src="popup.js" type="module"></script>
+  </body>
+</html>
